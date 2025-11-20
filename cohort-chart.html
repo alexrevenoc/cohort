@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SaaS Cohort Analysis Tool</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --primary-color: #2563eb;
+        --bg-color: #f3f4f6;
+        --panel-bg: #ffffff;
+        --text-main: #1f2937;
+        --text-muted: #6b7280;
+        --border-color: #e5e7eb;
+        --footer-bg: #f8fafc;
+      }
+
+      body {
+        font-family: "Inter", sans-serif;
+        margin: 0;
+        padding: 0;
+        background-color: var(--bg-color);
+        color: var(--text-main);
+        height: 100vh;
+        display: flex;
+        overflow: hidden;
+      }
+
+      /* --- Left Sidebar (Settings) --- */
+      #sidebar {
+        width: 300px;
+        background-color: var(--panel-bg);
+        border-right: 1px solid var(--border-color);
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05);
+        z-index: 50;
+        flex-shrink: 0;
+      }
+
+      #sidebar h2 {
+        font-size: 18px;
+        font-weight: 700;
+        margin-bottom: 30px;
+        color: #111827;
+      }
+
+      .control-group {
+        margin-bottom: 32px;
+      }
+
+      .control-group label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 10px;
+        color: #374151;
+      }
+
+      .control-group .value-badge {
+        background-color: #eff6ff;
+        color: var(--primary-color);
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+
+      input[type="range"] {
+        width: 100%;
+        -webkit-appearance: none;
+        height: 6px;
+        background: #e5e7eb;
+        border-radius: 3px;
+        outline: none;
+      }
+
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 18px;
+        height: 18px;
+        background: var(--primary-color);
+        border-radius: 50%;
+        cursor: pointer;
+        transition: transform 0.1s;
+        box-shadow: 0 2px 4px rgba(37, 99, 235, 0.3);
+      }
+
+      input[type="range"]::-webkit-slider-thumb:hover {
+        transform: scale(1.1);
+      }
+
+      .sidebar-note {
+        font-size: 12px;
+        color: var(--text-muted);
+        line-height: 1.5;
+        background: #f9fafb;
+        padding: 12px;
+        border-radius: 6px;
+        border: 1px solid var(--border-color);
+        margin-top: auto;
+      }
+
+      /* --- Right Content (Chart) --- */
+      #main-content {
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+        padding: 24px;
+        overflow: hidden;
+      }
+
+      #header-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+
+      .view-toggles {
+        background: #e5e7eb;
+        padding: 4px;
+        border-radius: 8px;
+        display: flex;
+        gap: 4px;
+      }
+
+      .view-btn {
+        border: none;
+        padding: 6px 14px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        background: transparent;
+        color: var(--text-muted);
+        transition: all 0.2s;
+      }
+
+      .view-btn.active {
+        background: white;
+        color: var(--text-main);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+      }
+
+      #table-container {
+        flex-grow: 1;
+        background: white;
+        border-radius: 12px;
+        border: 1px solid var(--border-color);
+        overflow: auto;
+        position: relative;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      }
+
+      table {
+        border-collapse: separate;
+        border-spacing: 0;
+        min-width: 100%;
+      }
+
+      th,
+      td {
+        padding: 0 12px;
+        text-align: center;
+        font-size: 13px;
+        border-bottom: 1px solid var(--border-color);
+        border-right: 1px solid var(--border-color);
+        height: 36px;
+        white-space: nowrap;
+      }
+
+      /* --- Sticky Header Logic --- */
+      thead th {
+        background: white;
+        position: sticky;
+        top: 0;
+        z-index: 30; /* Higher than body, lower than corners */
+        font-weight: 600;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        font-size: 11px;
+        letter-spacing: 0.5px;
+        height: 40px;
+      }
+
+      /* --- Sticky Footer Logic (Total Row) --- */
+      tfoot td {
+        position: sticky;
+        bottom: 0;
+        background: var(--footer-bg);
+        z-index: 30;
+        font-weight: 700;
+        border-top: 2px solid #cbd5e1;
+        color: #0f172a;
+        height: 45px;
+      }
+
+      /* --- Sticky Left Columns Logic --- */
+      /* First Col: Month Name */
+      th:first-child,
+      td:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 20;
+        background: white;
+        width: 100px;
+        min-width: 100px;
+        border-right: 2px solid var(--border-color);
+        text-align: left;
+        padding-left: 16px;
+        font-weight: 600;
+        color: var(--text-main);
+      }
+
+      /* Second Col: Cohort MRR */
+      th:nth-child(2),
+      td:nth-child(2) {
+        position: sticky;
+        left: 125px; /* Width of col 1 + padding/borders approx */
+        z-index: 20;
+        background: white;
+        width: 90px;
+        min-width: 90px;
+        border-right: 2px solid var(--border-color);
+        font-weight: 500;
+        text-align: right;
+        color: #4b5563;
+      }
+
+      /* --- Corner Z-Index Fixes --- */
+      /* Top Left Corner */
+      thead th:first-child,
+      thead th:nth-child(2) {
+        z-index: 40;
+      }
+
+      /* Bottom Left Corner (Footer) */
+      tfoot td:first-child,
+      tfoot td:nth-child(2) {
+        z-index: 40;
+        background: var(--footer-bg);
+      }
+
+      /* --- Color Scale --- */
+      .cell-val {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .bg-blue-0 {
+        background-color: #ffffff;
+        color: #d1d5db;
+      }
+      .bg-blue-10 {
+        background-color: #eff6ff;
+        color: #1e3a8a;
+      }
+      .bg-blue-20 {
+        background-color: #dbeafe;
+        color: #1e3a8a;
+      }
+      .bg-blue-30 {
+        background-color: #bfdbfe;
+        color: #1e3a8a;
+      }
+      .bg-blue-40 {
+        background-color: #93c5fd;
+        color: #1e3a8a;
+      }
+      .bg-blue-50 {
+        background-color: #60a5fa;
+        color: white;
+      }
+      .bg-blue-60 {
+        background-color: #3b82f6;
+        color: white;
+      }
+      .bg-blue-70 {
+        background-color: #2563eb;
+        color: white;
+      }
+      .bg-blue-80 {
+        background-color: #1d4ed8;
+        color: white;
+      }
+      .bg-blue-900 {
+        background-color: #1e3a8a;
+        color: white;
+      }
+
+      .empty-cell {
+        background-color: #f9fafb;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="sidebar">
+      <h2>⚡ Settings</h2>
+
+      <div class="control-group">
+        <label
+          >Monthly Price
+          <span class="value-badge" id="priceDisplay">$50</span></label
+        >
+        <input
+          type="range"
+          id="price"
+          min="10"
+          max="500"
+          step="10"
+          value="50"
+          oninput="updateDashboard()"
+        />
+      </div>
+
+      <div class="control-group">
+        <label
+          >MoM Customer Growth
+          <span class="value-badge" id="growthDisplay">8.0%</span></label
+        >
+        <input
+          type="range"
+          id="growth"
+          min="0"
+          max="20"
+          step="0.5"
+          value="8"
+          oninput="updateDashboard()"
+        />
+      </div>
+
+      <div class="control-group">
+        <label
+          >Starting Churn
+          <span class="value-badge" id="churnDisplay">10.0%</span></label
+        >
+        <input
+          type="range"
+          id="churn"
+          min="5"
+          max="30"
+          step="0.5"
+          value="10"
+          oninput="updateDashboard()"
+        />
+      </div>
+
+      <div class="sidebar-note">
+        <strong>Plan your growth ahead</strong> <br />
+        Change key parameters in Settings panel to see the real impact on a
+        business.
+      </div>
+    </div>
+
+    <div id="main-content">
+      <div id="header-row">
+        <h2 style="margin: 0; font-size: 20px; color: #111827">
+          Cohort Analysis
+        </h2>
+
+        <div class="view-toggles">
+          <button
+            class="view-btn active"
+            id="btnPercent"
+            onclick="switchView('percent')"
+          >
+            % Retention
+          </button>
+          <button class="view-btn" id="btnMoney" onclick="switchView('money')">
+            $ MRR View
+          </button>
+        </div>
+      </div>
+
+      <div id="table-container">
+        <table id="cohortTable">
+          <thead></thead>
+          <tbody></tbody>
+          <tfoot></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <script>
+      // --- Configuration ---
+      const ROWS_TO_SHOW = 18;
+      const MONTHS_TO_PROJECT = 24;
+      const BASE_CUSTOMERS = 100;
+      const TARGET_CHURN = 0.05;
+
+      let currentView = "percent";
+
+      function switchView(mode) {
+        currentView = mode;
+        document.getElementById("btnPercent").className =
+          mode === "percent" ? "view-btn active" : "view-btn";
+        document.getElementById("btnMoney").className =
+          mode === "money" ? "view-btn active" : "view-btn";
+        updateDashboard();
+      }
+
+      function getDates(startDate, count) {
+        let dates = [];
+        for (let i = 0; i < count; i++) {
+          let d = new Date(startDate);
+          d.setMonth(d.getMonth() + i);
+          dates.push(
+            d.toLocaleDateString("en-US", { month: "short", year: "2-digit" })
+          );
+        }
+        return dates;
+      }
+
+      function formatCurrency(val) {
+        if (val === 0) return "$0";
+        if (val >= 1000) return "$" + (val / 1000).toFixed(1) + "k";
+        return "$" + Math.round(val);
+      }
+
+      function getColorClass(percent) {
+        if (percent >= 99) return "bg-blue-900";
+        if (percent >= 85) return "bg-blue-80";
+        if (percent >= 70) return "bg-blue-70";
+        if (percent >= 60) return "bg-blue-60";
+        if (percent >= 50) return "bg-blue-50";
+        if (percent >= 40) return "bg-blue-40";
+        if (percent >= 30) return "bg-blue-30";
+        if (percent >= 20) return "bg-blue-20";
+        if (percent > 0) return "bg-blue-10";
+        return "bg-blue-0";
+      }
+
+      function updateDashboard() {
+        // 1. Get Inputs
+        const price = parseFloat(document.getElementById("price").value);
+        const growthRate =
+          parseFloat(document.getElementById("growth").value) / 100;
+        const startChurn =
+          parseFloat(document.getElementById("churn").value) / 100;
+
+        // Update Sidebar Badges
+        document.getElementById("priceDisplay").innerText = "$" + price;
+        document.getElementById("growthDisplay").innerText =
+          (growthRate * 100).toFixed(1) + "%";
+        document.getElementById("churnDisplay").innerText =
+          (startChurn * 100).toFixed(1) + "%";
+
+        // 2. Prep Elements
+        const tableHead = document.querySelector("#cohortTable thead");
+        const tableBody = document.querySelector("#cohortTable tbody");
+        const tableFoot = document.querySelector("#cohortTable tfoot");
+
+        tableHead.innerHTML = "";
+        tableBody.innerHTML = "";
+        tableFoot.innerHTML = "";
+
+        // 3. Generate Headers
+        const startYear = 2020;
+        const startMonth = 0;
+        const dateLabels = getDates(
+          new Date(startYear, startMonth, 1),
+          MONTHS_TO_PROJECT
+        );
+
+        let headerHTML = "<tr><th>Cohort</th><th>Cohort MRR</th>"; // Renamed column
+        dateLabels.forEach((label) => {
+          headerHTML += `<th>${label}</th>`;
+        });
+        headerHTML += "</tr>";
+        tableHead.innerHTML = headerHTML;
+
+        // Array to sum vertical totals (columns)
+        let columnTotals = new Array(MONTHS_TO_PROJECT).fill(0);
+
+        // 4. Generate Rows
+        for (let row = 0; row < ROWS_TO_SHOW; row++) {
+          const tr = document.createElement("tr");
+
+          // Cohort Size Growth
+          let initialCustomers = Math.round(
+            BASE_CUSTOMERS * Math.pow(1 + growthRate, row)
+          );
+          let initialMRR = initialCustomers * price;
+
+          let d = new Date(startYear, startMonth + row, 1);
+          let cohortLabel = d.toLocaleDateString("en-US", {
+            month: "short",
+            year: "2-digit",
+          });
+
+          tr.innerHTML = `<td>${cohortLabel}</td><td>${formatCurrency(
+            initialMRR
+          )}</td>`;
+
+          let currentCustomers = initialCustomers;
+          let currentMRR = initialMRR;
+
+          for (let col = 0; col < MONTHS_TO_PROJECT; col++) {
+            if (col < row) {
+              tr.innerHTML += `<td class="empty-cell"></td>`;
+            } else {
+              const age = col - row;
+
+              // Churn Logic
+              if (age === 0) {
+                currentCustomers = initialCustomers;
+                currentMRR = initialMRR;
+              } else {
+                let applicableChurn;
+                // Simple linear interpolation for churn reduction
+                if (age <= 12) {
+                  let progress = Math.min(1, Math.max(0, age / 12));
+                  applicableChurn =
+                    startChurn - (startChurn - TARGET_CHURN) * progress;
+                } else {
+                  applicableChurn = TARGET_CHURN;
+                }
+
+                let churnedCust = Math.ceil(currentCustomers * applicableChurn);
+                currentCustomers = Math.max(0, currentCustomers - churnedCust);
+                currentMRR = currentCustomers * price;
+              }
+
+              // Add to Column Total
+              columnTotals[col] += currentMRR;
+
+              // Cell Display Logic
+              let percent =
+                initialMRR > 0
+                  ? Math.round((currentMRR / initialMRR) * 100)
+                  : 0;
+              let displayVal = "";
+
+              if (currentView === "percent") {
+                displayVal = percent + "%";
+              } else {
+                displayVal = formatCurrency(currentMRR);
+              }
+
+              // Only color if view is percent, or logic for money?
+              // Usually nice to keep color scale based on retention even in money view
+              // Recalculate retention % for color purposes if in money view
+              let colorPercent =
+                initialMRR > 0 ? (currentMRR / initialMRR) * 100 : 0;
+              let colorClass = getColorClass(colorPercent);
+
+              tr.innerHTML += `<td class="${colorClass} cell-val" title="MRR: ${formatCurrency(
+                currentMRR
+              )}">${displayVal}</td>`;
+            }
+          }
+          tableBody.appendChild(tr);
+        }
+
+        // 5. Generate Footer (Totals)
+        let footerHTML = "<tr><td>Total MRR</td><td></td>"; // Second col empty in footer
+        for (let col = 0; col < MONTHS_TO_PROJECT; col++) {
+          footerHTML += `<td>${formatCurrency(columnTotals[col])}</td>`;
+        }
+        footerHTML += "</tr>";
+        tableFoot.innerHTML = footerHTML;
+      }
+
+      // Init
+      updateDashboard();
+    </script>
+  </body>
+</html>
